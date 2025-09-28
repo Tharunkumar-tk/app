@@ -15,6 +15,7 @@ SMOOTH_N = 3
 MIN_DIP = 0.1
 
 mp_pose = mp.solutions.pose
+mp_draw = mp.solutions.drawing_utils
 
 def _angle(a, b, c):
     ba = np.array([a[0]-b[0], a[1]-b[1]])
@@ -49,6 +50,7 @@ def process_pullup(input_video: str, output_dir: str):
     initial_head_y = None
     frame_idx = 0
 
+    detected_frames = 0
     while True:
         ret, frame = cap.read()
         if not ret:
@@ -60,6 +62,8 @@ def process_pullup(input_video: str, output_dir: str):
         elbow_angle = None
         head_y = None
         if results.pose_landmarks:
+            detected_frames += 1
+            mp_draw.draw_landmarks(frame, results.pose_landmarks, mp_pose.POSE_CONNECTIONS)
             lm = results.pose_landmarks.landmark
             try:
                 nose = _lm_xy(lm[mp_pose.PoseLandmark.NOSE], width, height)
@@ -112,6 +116,19 @@ def process_pullup(input_video: str, output_dir: str):
     out_vid.release()
     pose.close()
 
+    # Warnings
+    warnings = []
+    processed = max(frame_idx, 1)
+    det_ratio = (detected_frames/processed)
+    if det_ratio < 0.3:
+        warnings.append("Low pose detection across frames. Improve lighting/camera angle.")
+    if fps < 15:
+        warnings.append("Low FPS video detected (<15fps).")
+    if width < 480 or height < 360:
+        warnings.append("Low resolution video detected.")
+    if len(reps) == 0:
+        warnings.append("No valid pull-up reps detected. Keep head and elbows visible.")
+
     csv_path = out_dir/"result.csv"
     if reps:
         df = pd.DataFrame(reps)
@@ -132,5 +149,6 @@ def process_pullup(input_video: str, output_dir: str):
             "correct_reps": int(len(reps)),
             "accuracy_pct": float(100.0 if reps else 0.0),
             "duration_sec": float(frame_idx/(fps or 30)),
-        }
+        },
+        "warnings": warnings,
     }

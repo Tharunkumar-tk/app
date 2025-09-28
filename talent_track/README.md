@@ -1,3 +1,6 @@
+<<<<<<< HEAD
+# FLUTTER-TALENT-TRACK
+=======
 # TalentTrack (Flutter)
 
 Light-theme mobile app to record/upload standardized athletic tests, analyze with on-device MediaPipe/TFLite or server fallback (FastAPI + OpenCV/MediaPipe), and gamify progress with coins, XP, and 100 badges.
@@ -32,3 +35,4 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+>>>>>>> 6817736 (Initial commit of Talent Track Flutter project)

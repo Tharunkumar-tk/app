@@ -10,6 +10,7 @@ CSV_HEADER = [
 ]
 
 mp_pose = mp.solutions.pose
+mp_draw = mp.solutions.drawing_utils
 
 PIXEL_TO_M = 0.0026  # rough default, adjustable
 SMOOTH_N = 3
@@ -39,6 +40,7 @@ def process_verticaljump(input_video: str, output_dir: str):
     reps = []
     frame_idx = 0
 
+    detected_frames = 0
     while True:
         ret, frame = cap.read()
         if not ret:
@@ -48,6 +50,8 @@ def process_verticaljump(input_video: str, output_dir: str):
         img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         results = pose.process(img_rgb)
         if results.pose_landmarks:
+            detected_frames += 1
+            mp_draw.draw_landmarks(frame, results.pose_landmarks, mp_pose.POSE_CONNECTIONS)
             lm = results.pose_landmarks.landmark
             left_hip = _lm_xy(lm[mp_pose.PoseLandmark.LEFT_HIP], width, height)
             right_hip = _lm_xy(lm[mp_pose.PoseLandmark.RIGHT_HIP], width, height)
@@ -85,6 +89,19 @@ def process_verticaljump(input_video: str, output_dir: str):
     out_vid.release()
     pose.close()
 
+    # Warnings
+    warnings = []
+    processed = max(frame_idx, 1)
+    det_ratio = detected_frames/processed
+    if det_ratio < 0.3:
+        warnings.append("Low pose detection. Ensure full body is in frame with good lighting.")
+    if fps < 15:
+        warnings.append("Low FPS detected (<15fps).")
+    if width < 480 or height < 360:
+        warnings.append("Low resolution video may reduce jump detection accuracy.")
+    if len(reps) == 0:
+        warnings.append("No jumps detected. Face the camera side-on and include feet/hips.")
+
     csv_path = out_dir/"result.csv"
     if reps:
         df = pd.DataFrame(reps)
@@ -105,5 +122,6 @@ def process_verticaljump(input_video: str, output_dir: str):
             "correct_reps": int(len(reps)),
             "accuracy_pct": float(100.0 if reps else 0.0),
             "duration_sec": float(frame_idx/(fps or 30)),
-        }
+        },
+        "warnings": warnings,
     }

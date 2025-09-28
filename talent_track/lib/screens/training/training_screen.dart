@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../workout/consent_and_mode_sheet.dart';
 import '../workout/record_video_page.dart';
 import '../workout/upload_video_flow.dart';
+import '../../state/profile_provider.dart';
+import '../workout/live_offline_page.dart';
+import '../workout/upload_offline_page.dart';
 
 class TrainingScreen extends StatefulWidget {
   const TrainingScreen({super.key});
@@ -32,6 +36,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
           SliverToBoxAdapter(child: _WeeklyGoal(weekDays: _weekDays)),
           SliverToBoxAdapter(child: const SizedBox(height: 16)),
           const SliverToBoxAdapter(child: _ChallengesSection()),
+          SliverToBoxAdapter(child: const SizedBox(height: 16)),
+          const SliverToBoxAdapter(child: _RecommendedSection()),
           SliverToBoxAdapter(child: const SizedBox(height: 16)),
           SliverToBoxAdapter(child: _ActivityFocus(
             focusTags: _focusTags,
@@ -146,33 +152,60 @@ class _ChallengesSection extends StatelessWidget {
           const Text('Challenges', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Column(
-            children: const [
+            children: [
               _ChallengeCard(
                 title: 'Full Body',
                 description: 'Total-body strength & stamina',
-                background: Color(0xFF0A3D91),
+                background: const Color(0xFF0A3D91),
                 textColor: Colors.white,
+                imageAsset: 'assets/images/challenges/full_body.jpg',
+                onExplore: () {
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiscoverScreen(initialCategoryId: 'full_body')));
+                },
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               _ChallengeCard(
                 title: 'Calisthenics',
                 description: 'Bodyweight progressions',
-                background: Color(0xFFEDE7F6),
+                background: const Color(0xFFEDE7F6),
                 textColor: Colors.black87,
+                imageAsset: 'assets/images/challenges/calisthenics.jpg',
+                onExplore: () {
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiscoverScreen(initialCategoryId: 'cali')));
+                },
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               _ChallengeCard(
                 title: 'Kegel Power Boost',
                 description: 'Pelvic floor strength and control',
-                background: Color(0xFF424242),
+                background: const Color(0xFF424242),
                 textColor: Colors.white,
+                imageAsset: 'assets/images/challenges/kegel.jpg',
+                onExplore: () {
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiscoverScreen(initialCategoryId: 'kegel')));
+                },
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               _ChallengeCard(
                 title: 'Lower Body',
                 description: 'Leg power and mobility',
-                background: Color(0xFFE3F2FD),
+                background: const Color(0xFFE3F2FD),
                 textColor: Colors.black87,
+                imageAsset: 'assets/images/challenges/lower_body.jpg',
+                onExplore: () {
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiscoverScreen(initialCategoryId: 'lower')));
+                },
+              ),
+              const SizedBox(height: 12),
+              _ChallengeCard(
+                title: 'Para-Athlete',
+                description: 'Adaptive performance paths',
+                background: const Color(0xFF800000),
+                textColor: Colors.white,
+                imageAsset: 'assets/images/challenges/para.jpg',
+                onExplore: () {
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiscoverScreen(initialCategoryId: 'para')));
+                },
               ),
             ],
           )
@@ -187,16 +220,24 @@ class _ChallengeCard extends StatelessWidget {
   final String description;
   final Color background;
   final Color textColor;
-  const _ChallengeCard({required this.title, required this.description, required this.background, required this.textColor});
+  final String? imageAsset; // optional background image path under assets/images/
+  final VoidCallback? onExplore;
+  const _ChallengeCard({required this.title, required this.description, required this.background, required this.textColor, this.imageAsset, this.onExplore});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 120,
+      height: 140,
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0,4))],
+        image: imageAsset != null ? DecorationImage(
+          image: AssetImage(imageAsset!),
+          fit: BoxFit.cover,
+          onError: (e, s) {},
+          colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.25), BlendMode.darken),
+        ) : null,
       ),
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -204,15 +245,15 @@ class _ChallengeCard extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text(title, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(title, style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
                 Text(description, style: TextStyle(color: textColor)),
                 const SizedBox(height: 10),
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: textColor == Colors.white ? Colors.white : const Color(0xFF6C5CE7)),
-                  onPressed: (){},
+                  onPressed: onExplore,
                   child: Text('Explore', style: TextStyle(color: textColor == Colors.white ? Colors.black87 : Colors.white)),
                 ),
               ],
@@ -229,6 +270,16 @@ class _ActivityFocus extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onSelect;
   const _ActivityFocus({required this.focusTags, required this.selected, required this.onSelect});
+
+  String? _assetForActivity(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('push-up') || n.contains('pushup')) return 'assets/images/activities/pushup_ref.jpg';
+    if (n.contains('pull-up') || n.contains('pullup')) return 'assets/images/activities/pullup_ref.jpg';
+    if (n.contains('vertical') || n.contains('jump')) return 'assets/images/activities/vertical_jump_ref.jpg';
+    if (n.contains('shuttle')) return 'assets/images/activities/shuttle_run_ref.jpg';
+    if (n.contains('sit-up') || n.contains('situp')) return 'assets/images/activities/situp_ref.jpg';
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -285,10 +336,15 @@ class _ActivityFocus extends StatelessWidget {
             itemBuilder: (_, i) {
               final name = list[i];
               final icon = iconMap[name] ?? Icons.fitness_center;
-              return _ActivityIcon(name: name, icon: icon, onTap: (){
-                // Navigate to Activity Detail (stub)
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ActivityDetailPage(title: name)));
-              });
+              final img = _assetForActivity(name);
+              return _ActivityIcon(
+                name: name,
+                icon: icon,
+                imageAsset: img,
+                onTap: (){
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ActivityDetailPage(title: name)));
+                },
+              );
             },
           ),
         ],
@@ -301,26 +357,40 @@ class _ActivityIcon extends StatelessWidget {
   final String name;
   final IconData icon;
   final VoidCallback onTap;
-  const _ActivityIcon({required this.name, required this.icon, required this.onTap});
+  final String? imageAsset;
+  const _ActivityIcon({required this.name, required this.icon, required this.onTap, this.imageAsset});
 
   @override
   Widget build(BuildContext context) {
+    final hasImage = imageAsset != null;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0,2))],
+          image: hasImage ? DecorationImage(
+            image: AssetImage(imageAsset!),
+            fit: BoxFit.cover,
+            onError: (e, s) {},
+            colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.25), BlendMode.darken),
+          ) : null,
         ),
+        padding: const EdgeInsets.all(8),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 28, color: const Color(0xFF6C5CE7)),
-            const SizedBox(height: 6),
-            Text(name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))
+            if (!hasImage) Icon(icon, size: 28, color: const Color(0xFF6C5CE7)) else const SizedBox(height: 0),
+            if (!hasImage) const SizedBox(height: 6) else const Spacer(),
+            Text(
+              name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: hasImage ? Colors.white : Colors.black87, fontWeight: FontWeight.w600),
+            )
           ],
         ),
       ),
@@ -419,17 +489,103 @@ class _ParaAdaptationsSectionState extends State<_ParaAdaptationsSection> {
   }
 }
 
+class _RecommendedSection extends ConsumerWidget {
+  const _RecommendedSection();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider);
+    // Basic goal-driven picks
+    final goals = (profile?.goals ?? []).map((g) => g.toLowerCase()).toSet();
+    final isPara = profile?.isParaAthlete ?? false;
+    List<(String, IconData, String)> recs;
+    if (isPara) {
+      recs = const [
+        ('Sit-ups', Icons.fitness_center, 'assets/images/activities/situp_ref.jpg'),
+        ('Shuttle Run', Icons.fitness_center, 'assets/images/activities/shuttle_run_ref.jpg'),
+        ('Push-ups', Icons.fitness_center, 'assets/images/activities/pushup_ref.jpg'),
+        ('Pull-ups', Icons.fitness_center, 'assets/images/activities/pullup_ref.jpg'),
+        ('Vertical Jump', Icons.fitness_center, 'assets/images/activities/vertical_jump_ref.jpg'),
+      ];
+    } else if (goals.contains('strength')) {
+      recs = const [
+        ('Push-ups', Icons.fitness_center, 'assets/images/activities/pushup_ref.jpg'),
+        ('Pull-ups', Icons.fitness_center, 'assets/images/activities/pullup_ref.jpg'),
+        ('Sit-ups', Icons.fitness_center, 'assets/images/activities/situp_ref.jpg'),
+        ('Vertical Jump', Icons.fitness_center, 'assets/images/activities/vertical_jump_ref.jpg'),
+        ('Shuttle Run', Icons.fitness_center, 'assets/images/activities/shuttle_run_ref.jpg'),
+      ];
+    } else if (goals.contains('endurance')) {
+      recs = const [
+        ('Shuttle Run', Icons.fitness_center, 'assets/images/activities/shuttle_run_ref.jpg'),
+        ('Vertical Jump', Icons.fitness_center, 'assets/images/activities/vertical_jump_ref.jpg'),
+        ('Push-ups', Icons.fitness_center, 'assets/images/activities/pushup_ref.jpg'),
+        ('Sit-ups', Icons.fitness_center, 'assets/images/activities/situp_ref.jpg'),
+        ('Pull-ups', Icons.fitness_center, 'assets/images/activities/pullup_ref.jpg'),
+      ];
+    } else if (goals.contains('flexibility')) {
+      recs = const [
+        ('Sit-ups', Icons.fitness_center, 'assets/images/activities/situp_ref.jpg'),
+        ('Vertical Jump', Icons.fitness_center, 'assets/images/activities/vertical_jump_ref.jpg'),
+        ('Push-ups', Icons.fitness_center, 'assets/images/activities/pushup_ref.jpg'),
+        ('Pull-ups', Icons.fitness_center, 'assets/images/activities/pullup_ref.jpg'),
+        ('Shuttle Run', Icons.fitness_center, 'assets/images/activities/shuttle_run_ref.jpg'),
+      ];
+    } else {
+      recs = const [
+        ('Push-ups', Icons.fitness_center, 'assets/images/activities/pushup_ref.jpg'),
+        ('Pull-ups', Icons.fitness_center, 'assets/images/activities/pullup_ref.jpg'),
+        ('Vertical Jump', Icons.fitness_center, 'assets/images/activities/vertical_jump_ref.jpg'),
+        ('Shuttle Run', Icons.fitness_center, 'assets/images/activities/shuttle_run_ref.jpg'),
+        ('Sit-ups', Icons.fitness_center, 'assets/images/activities/situp_ref.jpg'),
+      ];
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Recommended', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 120,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemBuilder: (_, i) {
+                final r = recs[i];
+                return SizedBox(
+                  width: 180,
+                  child: _ActivityIcon(
+                    name: r.$1,
+                    icon: r.$2,
+                    imageAsset: r.$3,
+                    onTap: () {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ActivityDetailPage(title: r.$1)));
+                    },
+                  ),
+                );
+              },
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemCount: recs.length,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StretchWarmupSection extends StatelessWidget {
   const _StretchWarmupSection();
 
   @override
   Widget build(BuildContext context) {
+    // label, asset path records (String, String)
     final items = const [
-      'Upper body stretch',
-      'Lower back relief',
-      'Knee pain relief',
-      'Neck & shoulder relief',
-      'Full body stretch',
+      ('Upper body stretch', 'assets/images/warmup/upper_body_stretch.jpg'),
+      ('Lower back relief', 'assets/images/warmup/lower_back_relief.jpg'),
+      ('Knee pain relief', 'assets/images/warmup/knee_pain_relief.jpg'),
+      ('Neck & shoulder relief', 'assets/images/warmup/neck_shoulder_relief.jpg'),
+      ('Full body stretch', 'assets/images/warmup/full_body_stretch.jpg'),
     ];
 
     return Padding(
@@ -448,20 +604,23 @@ class _StretchWarmupSection extends StatelessWidget {
               itemBuilder: (_, i) => Container(
                 width: 220,
                 decoration: BoxDecoration(
-                  color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0,4))],
+                  image: DecorationImage(
+                    image: AssetImage(items[i].$2),
+                    fit: BoxFit.cover,
+                    onError: (e, s) {},
+                    colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.25), BlendMode.darken),
+                  ),
                 ),
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    const Icon(Icons.self_improvement, color: Color(0xFF6C5CE7)),
-                    const SizedBox(height: 8),
-                    Text(items[i], style: const TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 6),
-                    const Text('Gentle routine. UI only.', style: TextStyle(color: Colors.black54)),
+                    Text(items[i].$1, style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    const Text('Gentle routine. UI only.', style: TextStyle(color: Colors.white70)),
                   ],
                 ),
               ),
@@ -505,8 +664,12 @@ class _ActivityDetailPage extends StatelessWidget {
                     Navigator.of(context).pop();
                     if (mode == 'record') {
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordVideoPage(activity: title)));
-                    } else {
+                    } else if (mode == 'upload') {
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadVideoFlow(activity: title)));
+                    } else if (mode == 'live_offline') {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveOfflinePage(activity: title)));
+                    } else if (mode == 'upload_offline') {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadOfflinePage(activity: title)));
                     }
                   }),
                 );

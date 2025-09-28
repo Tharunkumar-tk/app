@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'screens/onboarding/onboarding_flow.dart';
+import 'screens/auth/splash_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: TalentTrackApp()));
@@ -31,7 +31,7 @@ class TalentTrackApp extends StatelessWidget {
       title: 'TalentTrack',
       theme: light,
       debugShowCheckedModeBanner: false,
-      home: const OnboardingFlow(),
+      home: const SplashScreen(),
     );
   }
 }

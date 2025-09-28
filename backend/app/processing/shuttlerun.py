@@ -12,6 +12,7 @@ CSV_HEADER = [
 SMOOTH_N = 5
 THRESHOLD_PIX = 5
 mp_pose = mp.solutions.pose
+mp_draw = mp.solutions.drawing_utils
 
 
 def process_shuttlerun(input_video: str, output_dir: str):
@@ -35,6 +36,7 @@ def process_shuttlerun(input_video: str, output_dir: str):
     last_x = None
     frame_idx = 0
 
+    detected_frames = 0
     while True:
         ret, frame = cap.read()
         if not ret:
@@ -44,6 +46,8 @@ def process_shuttlerun(input_video: str, output_dir: str):
         img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         results = pose.process(img_rgb)
         if results.pose_landmarks:
+            detected_frames += 1
+            mp_draw.draw_landmarks(frame, results.pose_landmarks, mp_pose.POSE_CONNECTIONS)
             lm = results.pose_landmarks.landmark
             key_x = np.mean([
                 lm[mp_pose.PoseLandmark.LEFT_ANKLE].x * width,
@@ -83,6 +87,19 @@ def process_shuttlerun(input_video: str, output_dir: str):
     out_vid.release()
     pose.close()
 
+    # Warnings
+    warnings = []
+    processed = max(frame_idx, 1)
+    det_ratio = detected_frames/processed
+    if det_ratio < 0.3:
+        warnings.append("Low pose detection. Keep lower legs and feet in view for shuttle run.")
+    if fps < 15:
+        warnings.append("Low FPS detected (<15fps).")
+    if width < 480 or height < 360:
+        warnings.append("Low resolution video may reduce tracking accuracy.")
+    if len(reps) == 0:
+        warnings.append("No runs detected. Ensure lateral movement is visible across the frame.")
+
     csv_path = out_dir/"result.csv"
     if reps:
         df = pd.DataFrame(reps)
@@ -103,5 +120,6 @@ def process_shuttlerun(input_video: str, output_dir: str):
             "correct_reps": int(len(reps)),
             "accuracy_pct": float(100.0 if reps else 0.0),
             "duration_sec": float(frame_idx/(fps or 30)),
-        }
+        },
+        "warnings": warnings,
     }

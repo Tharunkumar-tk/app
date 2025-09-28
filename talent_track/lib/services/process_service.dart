@@ -7,13 +7,27 @@ import '../models/process.dart';
 import 'config.dart';
 
 class ProcessService {
+  String _normalizeActivity(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('push')) return 'pushup';
+    if (n.contains('pull')) return 'pullup';
+    if (n.contains('vertical') || n.contains('jump')) return 'vertical jump';
+    if (n.contains('shuttle') || n.contains('run')) return 'shuttle run';
+    if (n.contains('sit') && n.contains('up')) return 'situp';
+    // fallbacks by muscle group keywords
+    if (n.contains('plank') || n.contains('core')) return 'situp';
+    if (n.contains('broad')) return 'vertical jump';
+    return name; // default to given
+  }
+
   Future<ProcessResponse> processVideo({
     required File videoFile,
     required String activity,
     String mode = 'server',
   }) async {
+    final normalized = _normalizeActivity(activity);
     if (mode == 'server') {
-      return _processOnServer(videoFile: videoFile, activity: activity);
+      return _processOnServer(videoFile: videoFile, activity: normalized);
     }
     return _processStub(videoFile: videoFile, activity: activity);
   }
@@ -42,6 +56,7 @@ class ProcessService {
       accuracyPct: (data['summary']['accuracy_pct'] ?? 0).toDouble(),
       durationSec: (data['summary']['duration_sec'] ?? 0).toDouble(),
     );
+    final List<String> warnings = (data['warnings'] as List?)?.map((e) => e.toString()).toList() ?? const [];
     // The backend returns relative URLs (/work/...), prefix with base
     String abs(String rel) {
       if (rel.startsWith('http')) return rel;
@@ -51,6 +66,7 @@ class ProcessService {
       annotatedVideoUrl: abs(data['annotated_video_url'] as String),
       csvUrl: abs(data['csv_url'] as String),
       summary: summary,
+      warnings: warnings,
     );
   }
 
@@ -71,6 +87,7 @@ class ProcessService {
       annotatedVideoUrl: videoFile.path,
       csvUrl: csvPath,
       summary: summary,
+      warnings: const [],
     );
   }
 

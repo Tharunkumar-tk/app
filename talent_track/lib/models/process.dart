@@ -17,9 +17,11 @@ class ProcessResponse {
   final String annotatedVideoUrl; // can be local file path
   final String csvUrl; // can be local file path
   final ProcessSummary summary;
+  final List<String> warnings;
   const ProcessResponse({
     required this.annotatedVideoUrl,
     required this.csvUrl,
     required this.summary,
+    this.warnings = const [],
   });
 }

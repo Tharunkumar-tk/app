@@ -18,6 +18,7 @@ class _RecordVideoPageState extends State<RecordVideoPage> {
   CameraController? _controller;
   List<CameraDescription>? _cameras;
   bool _recording = false;
+  bool _tipShown = false;
 
   @override
   void initState() {
@@ -30,7 +31,20 @@ class _RecordVideoPageState extends State<RecordVideoPage> {
     if (_cameras!.isNotEmpty) {
       _controller = CameraController(_cameras!.first, ResolutionPreset.medium);
       await _controller!.initialize();
-      if (mounted) setState((){});
+      if (!mounted) return;
+      setState((){});
+      if (!_tipShown) {
+        _tipShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tip: Keep full body in frame, use good lighting, and place camera steady.'),
+              duration: Duration(seconds: 3),
+            ),
+          );
+        });
+      }
     }
   }
 
@@ -72,6 +86,28 @@ class _RecordVideoPageState extends State<RecordVideoPage> {
                   aspectRatio: _controller!.value.aspectRatio,
                   child: CameraPreview(_controller!),
                 ),
+                if (!_recording)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE3F2FD),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Framing tips', style: TextStyle(fontWeight: FontWeight.w600)),
+                          SizedBox(height: 4),
+                          Text('• Keep full body in frame; side angle for push-ups/sit-ups.'),
+                          Text('• Good, even lighting; avoid backlight.'),
+                          Text('• Place camera steady; avoid motion blur.'),
+                        ],
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _toggleRecord,

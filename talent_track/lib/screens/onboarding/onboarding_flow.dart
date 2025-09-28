@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/profile.dart';
 import '../../state/profile_provider.dart';
@@ -65,6 +66,10 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
       heightCm: _height,
       fullBodyPhotoPath: _photoPath,
     ));
+    // Mark onboarded for future launches
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('onboarded', true);
+    await prefs.setBool('loggedIn', true);
     // Show animated circular loading
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _CraftingScreen()));
@@ -230,18 +235,40 @@ class _BodyStatsStep extends StatefulWidget {
 
 class _BodyStatsStepState extends State<_BodyStatsStep> {
   String _lvl = 'beginner';
-  final weightCtrl = TextEditingController();
-  final heightCtrl = TextEditingController();
+  String _wUnit = 'kg'; // kg | lbs
+  String _hUnit = 'cm'; // cm | ft
+  int _weightIdx = 600; // index into list (e.g., 60.0 kg)
+  int _heightIdx = 170; // 170 cm default
   String? photoPath;
   final picker = ImagePicker();
+
+  List<double> get _weightsKg => List<double>.generate(301, (i) => i / 1.0); // 0..300 kg
+  List<int> get _heightsCm => List<int>.generate(241, (i) => i + 100); // 100..340 cm
 
   Future<void> _pickImage() async {
     final img = await picker.pickImage(source: ImageSource.gallery);
     setState(()=> photoPath = img?.path);
   }
 
+  double _selectedWeightKg() {
+    final kg = _weightsKg[_weightIdx];
+    return _wUnit == 'kg' ? kg : (kg * 2.20462); // if showing lbs, index still kg base; keep kg value for storage
+  }
+
+  double _selectedHeightCm() {
+    final cm = _heightsCm[_heightIdx].toDouble();
+    return _hUnit == 'cm' ? cm : (cm / 30.48 * 30.48); // store in cm; UI may show ft/in
+  }
+
   @override
   Widget build(BuildContext context) {
+    final canPick = photoPath != null;
+    final weightDisplay = _wUnit == 'kg' ? _weightsKg[_weightIdx].toStringAsFixed(1) : (_weightsKg[_weightIdx] * 2.20462).toStringAsFixed(1);
+    final heightCm = _heightsCm[_heightIdx];
+    final heightDisplay = _hUnit == 'cm'
+        ? '$heightCm'
+        : '${(heightCm / 30.48).floor()}\' ${(heightCm / 2.54).round() % 12}\"';
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -255,22 +282,76 @@ class _BodyStatsStepState extends State<_BodyStatsStep> {
             ChoiceChip(label: const Text('Expert'), selected: _lvl=='expert', onSelected: (_)=> setState(()=> _lvl='expert')),
           ]),
           const SizedBox(height: 12),
-          TextField(controller: weightCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Weight (kg)')), 
-          TextField(controller: heightCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Height (cm)')),
+          Row(
+            children: [
+              ElevatedButton.icon(onPressed: _pickImage, icon: const Icon(Icons.photo), label: const Text('Upload full-body photo')),
+              const SizedBox(width: 12),
+              if (photoPath != null) const Icon(Icons.check_circle, color: Colors.green),
+            ],
+          ),
           const SizedBox(height: 12),
-          Row(children: [
-            ElevatedButton.icon(onPressed: _pickImage, icon: const Icon(Icons.photo), label: const Text('Upload full-body photo')),
-            const SizedBox(width: 12),
-            if (photoPath != null) const Icon(Icons.check_circle, color: Colors.green)
-          ]),
+          Text('Weight (${_wUnit.toUpperCase()})'),
+          Row(
+            children: [
+              ChoiceChip(label: const Text('kg'), selected: _wUnit=='kg', onSelected: (v){ if (v) setState(()=> _wUnit='kg'); },),
+              const SizedBox(width: 8),
+              ChoiceChip(label: const Text('lbs'), selected: _wUnit=='lbs', onSelected: (v){ if (v) setState(()=> _wUnit='lbs'); },),
+              const SizedBox(width: 12),
+              Text(weightDisplay),
+            ],
+          ),
+          SizedBox(
+            height: 100,
+            child: AbsorbPointer(
+              absorbing: !canPick,
+              child: ListWheelScrollView.useDelegate(
+                physics: const FixedExtentScrollPhysics(),
+                itemExtent: 36,
+                onSelectedItemChanged: (i){ setState(()=> _weightIdx = i.clamp(0, _weightsKg.length-1)); },
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: _weightsKg.length,
+                  builder: (_, i) => Center(child: Text(_wUnit=='kg' ? _weightsKg[i].toStringAsFixed(1) : (_weightsKg[i]*2.20462).toStringAsFixed(1))),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('Height (${_hUnit.toUpperCase()})'),
+          Row(
+            children: [
+              ChoiceChip(label: const Text('cm'), selected: _hUnit=='cm', onSelected: (v){ if (v) setState(()=> _hUnit='cm'); },),
+              const SizedBox(width: 8),
+              ChoiceChip(label: const Text('ft'), selected: _hUnit=='ft', onSelected: (v){ if (v) setState(()=> _hUnit='ft'); },),
+              const SizedBox(width: 12),
+              Text(heightDisplay),
+            ],
+          ),
+          SizedBox(
+            height: 100,
+            child: AbsorbPointer(
+              absorbing: !canPick,
+              child: ListWheelScrollView.useDelegate(
+                physics: const FixedExtentScrollPhysics(),
+                itemExtent: 36,
+                onSelectedItemChanged: (i){ setState(()=> _heightIdx = i.clamp(0, _heightsCm.length-1)); },
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: _heightsCm.length,
+                  builder: (_, i) {
+                    final cm = _heightsCm[i];
+                    return Center(child: Text(_hUnit=='cm' ? '$cm' : '${(cm/30.48).floor()}\' ${(cm/2.54).round()%12}\"'));
+                  },
+                ),
+              ),
+            ),
+          ),
           const Spacer(),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                final w = double.tryParse(weightCtrl.text);
-                final h = double.tryParse(heightCtrl.text);
-                widget.onNext(_lvl, w, h, photoPath);
+                final wKg = _selectedWeightKg();
+                final hCm = _selectedHeightCm();
+                widget.onNext(_lvl, wKg, hCm, photoPath);
               },
               child: const Text('Finish'),
             ),

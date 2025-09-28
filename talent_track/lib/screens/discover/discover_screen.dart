@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/challenge.dart';
 import '../../services/config_loader.dart';
+import '../../state/gamification_provider.dart';
 import 'challenge_detail_screen.dart';
 
-class DiscoverScreen extends StatefulWidget {
-  const DiscoverScreen({super.key});
+class DiscoverScreen extends ConsumerStatefulWidget {
+  final String? initialCategoryId; // optional: prioritize this category at top
+  const DiscoverScreen({super.key, this.initialCategoryId});
   @override
-  State<DiscoverScreen> createState() => _DiscoverScreenState();
+  ConsumerState<DiscoverScreen> createState() => _DiscoverScreenState();
 }
 
-class _DiscoverScreenState extends State<DiscoverScreen> {
+class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   List<ChallengeCategory> cats = [];
   List<Challenge> challenges = [];
   bool loading = true;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -23,17 +27,43 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _load() async {
     final res = await ConfigLoader.loadChallenges();
-    setState(() { cats = res.$1; challenges = res.$2; loading = false; });
+    cats = res.$1; challenges = res.$2; loading = false;
+    // Preselect a default challenge for gamification if category hinted
+    if (widget.initialCategoryId != null) {
+      final items = challenges.where((c) => c.category == widget.initialCategoryId).toList();
+      if (items.isNotEmpty) {
+        ref.read(gamificationProvider.notifier).setCurrentChallenge(items.first.id);
+      }
+    }
+    if (mounted) {
+      setState(() {});
+      // Ensure list is scrolled to top so selected category is visible immediately
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.jumpTo(0);
+        }
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
+    // Reorder categories so initialCategoryId (if provided) appears first
+    final orderedCats = [...cats];
+    if (widget.initialCategoryId != null) {
+      orderedCats.sort((a, b) {
+        if (a.id == widget.initialCategoryId) return -1;
+        if (b.id == widget.initialCategoryId) return 1;
+        return 0;
+      });
+    }
     return ListView.builder(
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
-      itemCount: cats.length,
+      itemCount: orderedCats.length,
       itemBuilder: (_, i) {
-        final cat = cats[i];
+        final cat = orderedCats[i];
         final items = challenges.where((c) => c.category == cat.id).toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

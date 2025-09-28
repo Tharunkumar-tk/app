@@ -3,11 +3,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../models/process.dart';
 import '../../state/gamification_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/config_loader.dart';
+import 'consent_and_mode_sheet.dart';
+import 'record_video_page.dart';
+import 'upload_video_flow.dart';
 
 class ResultPage extends ConsumerStatefulWidget {
   final ProcessResponse response;
@@ -88,6 +93,36 @@ class _ResultPageState extends ConsumerState<ResultPage> {
     );
   }
 
+  Uri _toUri(String s) {
+    if (s.startsWith('http')) return Uri.parse(s);
+    // treat as file path
+    return Uri.file(s);
+  }
+
+  Future<void> _openUrlOrFile(String s) async {
+    final uri = _toUri(s);
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open file/URL')));
+    }
+  }
+
+  void _redoWorkout() {
+    final activity = widget.response.summary.activity;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ConsentAndModeSheet(onChoose: (mode) {
+        Navigator.of(context).pop();
+        if (mode == 'record') {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordVideoPage(activity: activity)));
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadVideoFlow(activity: activity)));
+        }
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.response.summary;
@@ -121,11 +156,73 @@ class _ResultPageState extends ConsumerState<ResultPage> {
               },
             ),
             const SizedBox(height: 12),
+            if (widget.response.warnings.isNotEmpty) ...[
+              const Text('Detection notes:', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: widget.response.warnings.map((w) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('• '), Expanded(child: Text(w)),
+                    ]),
+                  )).toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             // Gamification summary (defaults)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: const Color(0xFFF3E5F5), borderRadius: BorderRadius.circular(12)),
               child: const Text('+10 XP, +5 coins awarded'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openUrlOrFile(widget.response.csvUrl),
+                    icon: const Icon(Icons.download_outlined),
+                    label: const Text('Download CSV'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openUrlOrFile(widget.response.annotatedVideoUrl),
+                    icon: const Icon(Icons.play_circle_outline),
+                    label: const Text('Open Video'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _redoWorkout,
+                    icon: const Icon(Icons.replay_outlined),
+                    label: const Text('Redo workout'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      final msg = 'Activity: ${s.activity}\nReps: ${s.totalReps} (correct: ${s.correctReps})\nAccuracy: ${s.accuracyPct.toStringAsFixed(1)}%\nDuration: ${s.durationSec}s\nCSV: ${widget.response.csvUrl}\nVideo: ${widget.response.annotatedVideoUrl}';
+                      Share.share(msg, subject: 'Workout result - ${s.activity}');
+                    },
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Share'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

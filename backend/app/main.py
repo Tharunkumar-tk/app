@@ -69,6 +69,7 @@ async def process(
                 "accuracy_pct": 0.0,
                 "duration_sec": 0.0,
             },
+            "warnings": ["Unsupported activity; returning placeholder output."],
         }
 
     # Return URLs relative to /work so client can prefix with API base URL
@@ -81,5 +82,6 @@ async def process(
         "annotated_video_url": f"/work/{ann_rel.as_posix()}",
         "csv_url": f"/work/{csv_rel.as_posix()}",
         "summary": s,
+        "warnings": result.get("warnings", []),
     }
     return JSONResponse(payload)

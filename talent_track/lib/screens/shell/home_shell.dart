@@ -9,6 +9,7 @@ import '../report/report_screen.dart';
 import '../profile/profile_screen.dart';
 import '../coach/coach_shell.dart';
 import '../sai/sai_shell.dart';
+import '../settings/settings_page.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -43,7 +44,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () {},
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
+            },
           ),
         ],
       ),
